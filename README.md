@@ -1,90 +1,83 @@
 # QwenLinux
 
-**Unmodified mainline Linux 6.1.14 (`riscv32 GNU/Linux`) booted directly inside `Qwen3_5ForCausalLM` weights — zero gradient descent, zero custom PyTorch ops, 10.0 MB of native O(1) Gated DeltaNet RAM.**
+QwenLinux boots unmodified mainline Linux 6.1.14 inside the weights of Qwen3.5-0.8B. We compiled a 32-bit RISC-V computer with 10 MB of RAM into a standard HuggingFace `Qwen3_5ForCausalLM`, without any training and without custom operators, and ordinary token-by-token generation runs it.
 
-*By [Fermion Research](https://fermionresearch.com) — Apache 2.0.*
+By [Fermion Research](https://fermionresearch.com). Read the full write-up on [our blog](https://fermionresearch.com/research/qwenlinux).
 
-![Neural Inception Console](assets/qwenlinux_card1_inception.png)
+![Linux running a story model inside Qwen3.5](assets/qwenlinux_card1_inception.png)
 
-## Overview
+## What it does
 
-We compiled a complete 32-bit RISC-V computer (`RV32IMA + Zicsr + Machine-Mode Traps + MRET + 64-bit CLINT Timer + hvc0 UART`) plus **10.0 MB of real mutable RAM** directly into the weights of an **unmodified HuggingFace `Qwen3_5ForCausalLM`** merged with **`Qwen/Qwen3.5-0.8B`** (`46` layers total: `L0..L21` compiled CPU + GDN RAM, `L22..L45` all 24 stock `Qwen/Qwen3.5-0.8B` layers intact).
+The model holds an RV32IMA computer with Zicsr, machine-mode traps, a 64-bit CLINT timer, a console and 10.0 MB of RAM. It is 46 layers deep. Layers L0 to L21 hold the compiled computer and its RAM, and layers L22 to L45 are all 24 original `Qwen/Qwen3.5-0.8B` layers. The hidden size is 2,304 and `rms_norm_eps` is 1.25e-7.
 
-- **Run 1 (Interactive Linux 6.1.14 Shell):** `287,990,241` consecutive forward passes (`45,000,915` RV32IMA instructions), `0` bit errors, live `~ # uname -a` and `~ # ls /` ([logs/linux_console_clean.txt](logs/linux_console_clean.txt)).
-- **Run 2 (Neural Inception — Transformer → Linux → Transformer):** `427,500,002` consecutive forward passes (`51,512,377` RV32IMA instructions), `0` bit errors — boots Linux 6.1.14, mounts `initramfs`, runs an inner **4-bit quantized 5-layer Llama-2 transformer** (`260K` params, `Q4_0`, `7.7 KB` zero-libc RV32IMA binary), outputs `" Once upon a time, there was a boy named Timmy."`, and returns cleanly to `~ # ` ([logs/inception_console_clean.txt](logs/inception_console_clean.txt)).
-- **English Chat Preserved:** Exact same checkpoint retains stock `Qwen/Qwen3.5-0.8B` English chat (`KL = 0.0005 – 0.0021`, `max_cpu_logit = 0.0000`).
-- **Bit-Exact Verification:**
-  - `3,800 / 3,800` tokens (`100.000%`) bit-exact on full 46-layer HuggingFace `Qwen3_5ForCausalLM.forward()` in `bfloat16` (`5.1 tok/s`).
-  - `2,000 / 2,000` tokens (`100.000000%`) bit-identical between dense 46-layer HF PyTorch, sparse CUDA (`21,654 tok/s` on 1× NVIDIA L4), and single-core pure C++ (`27,061 tok/s` on 1 MacBook CPU core).
+In the first run, 287,990,241 forward passes in a row (45,000,915 RISC-V instructions) booted Linux to a shell and ran `uname -a` and `ls /` with no errors ([logs/linux_console_clean.txt](logs/linux_console_clean.txt)).
 
-![Bit-Exact Throughput Comparison](assets/qwenlinux_card2_throughput.png)
+In the second run, 427,500,002 forward passes (51,512,377 instructions) booted Linux, unpacked an initramfs and ran a 4-bit, 5-layer Llama-2 model with 260K parameters, packed into a 7.7 KB RISC-V program. It wrote "Once upon a time, there was a boy named Timmy." and returned to the prompt, with no errors ([logs/inception_console_clean.txt](logs/inception_console_clean.txt)).
 
-## Quickstart: Run on Your Laptop (Zero GPU)
+The same checkpoint still chats as `Qwen/Qwen3.5-0.8B`, with a KL divergence between 0.0005 and 0.0021 from the stock model.
 
-Download the compiled weights (`1.06 MB`) and 10 MB RAM images (~21 MB total) from HuggingFace (`FermionResearch/QwenLinux-0.8B`), compile `qwen_linux_cpu.cpp`, and boot Linux inside Qwen's weights on a single CPU core:
+The full 46-layer `Qwen3_5ForCausalLM.forward()` in bfloat16 got 3,800 of 3,800 test tokens right. The CUDA executor (21,654 tokens per second on one NVIDIA L4) and the C++ executor (27,061 tokens per second on one MacBook CPU core) both match it on 2,000 of 2,000 tokens.
+
+![Tokens per second](assets/qwenlinux_card2_throughput.png)
+
+## Run it on your laptop
+
+You need the compiled weights (1.06 MB) and the two 10 MB RAM images from Hugging Face.
 
 ```bash
-# 1. Download compiled weights + RAM images (~21 MB total)
+# 1. download the weights and RAM images
 hf download FermionResearch/QwenLinux-0.8B \
   qwen_linux_weights.bin ram_10mb.bin ram_inception_10mb.bin \
   --local-dir ./weights
 
-# 2. Build the bit-exact pure-C++ executor
-clang++ -O3 -std=c++17 qwen_linux_cpu.cpp -o qwen_linux_cpu
+# 2. build the C++ executor
+clang++ -O3 -std=c++17 -mcpu=native -ffast-math -fno-finite-math-only qwen_linux_cpu.cpp -o qwen_linux_cpu
 
-# 3. Write a 2,000-token trace to compare against 46-layer HuggingFace PyTorch
+# 3. write a 2,000-token trace to compare with HuggingFace PyTorch
 ./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 1000000 "" 2000
 
-# 4. Boot mainline Linux 6.1.14 interactively (saves a snapshot at `~ # `)
+# 4. boot Linux 6.1.14 and save a snapshot at the shell prompt
 ./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 50000000 "uname -a\nls /" 0 --save-prompt linux_prompt.snap
 
-# 5. Run Neural Inception (Linux 6.1.14 -> inner 4-bit 5-layer Llama-2)
+# 5. boot Linux and run the story model
 ./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_inception_10mb.bin 809fe000 60000000 "l" 0
 ```
 
-### CUDA Executor (NVIDIA GPU)
+Once the snapshot is saved, `--load-state linux_prompt.snap` puts you back at the booted shell in under a second.
+
+On an NVIDIA GPU:
 
 ```bash
 nvcc -O3 -arch=sm_89 qwen_linux_cuda.cu -o qwen_linux_cuda
 ./qwen_linux_cuda weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 50000000 "uname -a\nls /" 0
 ```
 
-## Architecture & Verification
+## Inside the model
 
-![46-Layer Architecture](assets/qwenlinux_card4_architecture.png)
+![Where the computer lives in the model](assets/qwenlinux_card4_architecture.png)
 
-![Verification and Specs Table](assets/qwenlinux_card3_verification.png)
+![Checked against HuggingFace PyTorch](assets/qwenlinux_card3_verification.png)
 
-## Repository Layout
+## Repository layout
 
 ```text
 .
-├── qwen_hdl.py              # Exact bfloat16 neural-HDL primitives (8x4-bit CLA adder, differential GDN RAM)
-├── rv32ima_spec.py          # Bit-exact CMD[0..31] token-bus microarchitecture spec
-├── rv32ima_compiler.py      # Full 46-layer Qwen3_5ForCausalLM compiler, Qwen3.5-0.8B merger, HF verifier
-├── qwen_linux_cpu.cpp       # Single-core pure-C++ bit-exact sparse executor (27,061 tok/s on MacBook)
-├── qwen_linux_cuda.cu       # Persistent 1-SM CUDA bit-exact sparse executor (21,654 tok/s on NVIDIA L4)
-├── inception/               # Build pipeline for the 7.7 KB zero-libc RV32IMA 4-bit Llama-2 initrd payload
-│   ├── llama2_rv32.c
-│   ├── linker.ld
-│   ├── build_bflt.py
-│   ├── build_inception_ram.py
-│   └── export_stories260k_int.py
-├── logs/                    # Verbatim UART console outputs and full execution transcripts
-│   ├── linux_console_clean.txt
-│   ├── linux_boot_transcript.log
-│   ├── inception_console_clean.txt
-│   └── inception_transcript.log
-└── assets/                  # Architecture, verification, throughput, and console graphics
+├── qwen_hdl.py              # bfloat16 circuit library: 8 x 4-bit adder, paired-value RAM, registers
+├── rv32ima_spec.py          # token bus specification
+├── rv32ima_compiler.py      # 46-layer compiler, Qwen3.5-0.8B merge and HuggingFace checker
+├── qwen_linux_cpu.cpp       # single-core C++ executor (27,061 tokens/s on a MacBook core)
+├── qwen_linux_cuda.cu       # CUDA executor (21,654 tokens/s on an NVIDIA L4)
+├── inception/               # builds the 7.7 KB story-model program and its initrd
+├── logs/                    # console output and full run transcripts
+└── assets/                  # figures
 ```
 
 ## Links
 
-- **Blog:** https://fermionresearch.com/research/qwenlinux
-- **Weights & RAM Images:** https://huggingface.co/FermionResearch/QwenLinux-0.8B
-- **Research:** https://fermionresearch.com/research/
-- **Site:** https://fermionresearch.com
-- **Careers:** https://fermionresearch.com/careers/
+- Blog: https://fermionresearch.com/research/qwenlinux
+- Weights and RAM images: https://huggingface.co/FermionResearch/QwenLinux-0.8B
+- Research: https://fermionresearch.com/research/
+- Careers: https://fermionresearch.com/careers/
 
 ## License
 
