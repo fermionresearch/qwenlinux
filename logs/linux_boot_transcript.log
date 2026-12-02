@@ -1,0 +1,110 @@
+[QwenLinux CUDA Ultra] Header: H=1024+1280=2304 | Fused 16B Items: 13134 -> 6833 (106.8 KB)!
+[QwenLinux CUDA Ultra] Preloading 10.00 MB RAM into LITERAL 1.34 GB GDN state S_ram[10,128,1024,128]...
+
+==================== LIVE LINUX 6.1.14 BOOT INSIDE QWEN3.5 WEIGHTS ====================
+[boot] insns=371498 | tokens=2000000 | 21137 tok/s (3.9 kHz) | tx=0 B | prompts=0
+[boot] insns=1264469 | tokens=7000000 | 21172 tok/s (3.8 kHz) | tx=0 B | prompts=0
+[    0.000000] Linux version 6.1.14 (cnlohr@cnlohr-1520) (riscv32-buildroot-linux-uclibc-gcc.br_real (Buildroot 2023.02-145-gf6c5488ad2) 12.2.0, GNU ld (GNU Binutils) 2.38) #4 Sat Mar 25 09:20:08 EDT 2023
+[    0.000000] Machine model: riscv-minimal-nommu,qemu
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000080000000-0x00000000809fefff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000080000000-0x00000000809fefff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000080000000-0x00000000809fefff]
+[    0.000000] riscv: base ISA extensions aim
+[    0.000000] riscv: ELF capabilities aim
+[    0.000000] Built 1 zonelists, mobility grouping off.  Total pages: 2539
+[    0.000000] Kernel command line: console=hvc0 rdinit=/bin/sh
+[    0.000000] Dentry cache hash table entries: 2048 (order: 1, 8192 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.000000] Sorting __ex_table...
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 6540K/10236K available (1487K kernel code, 281K rwdata, 157K rodata, 1464K init, 145K bss, 3696K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] riscv-intc: 32 local interrupts mapped
+[    0.000000] clint: clint@11000000: timer running at 1000000 Hz
+[    0.000000] clocksource: clint_clocksource: mask: 0xffffffffffffffff max_cycles: 0x1d854df40, max_idle_ns: 3526361616960 ns
+[    0.000013] sched_clock: 64 bits at 1000kHz, resolution 1000ns, wraps every 2199023255500ns
+[    0.002630] Console: colour dummy device 80x25
+[    0.006173] printk: console [hvc0] enabled
+[    0.006587] Calibrating delay loop (skipped), value calculated using timer frequency.. 2.00 BogoMIPS (lpj=10000)
+[    0.007031] pid_max: default: 4096 minimum: 301
+[    0.009549] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.009976] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[boot] insns=2132005 | tokens=12000000 | 21175 tok/s (3.8 kHz) | tx=2189 B | prompts=0
+[    0.026437] devtmpfs: initialized
+[    0.038139] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.038599] futex hash table entries: 16 (order: -5, 192 bytes, linear)
+[boot] insns=2898989 | tokens=17000000 | 21183 tok/s (3.6 kHz) | tx=2416 B | prompts=0
+[boot] insns=3679421 | tokens=22000000 | 21184 tok/s (3.5 kHz) | tx=2416 B | prompts=0
+[    0.080868] clocksource: Switched to clocksource clint_clocksource
+[boot] insns=4431494 | tokens=27000000 | 21189 tok/s (3.5 kHz) | tx=2487 B | prompts=0
+[boot] insns=5213100 | tokens=32000000 | 21191 tok/s (3.5 kHz) | tx=2487 B | prompts=0
+[boot] insns=5994808 | tokens=37000000 | 21192 tok/s (3.4 kHz) | tx=2487 B | prompts=0
+[boot] insns=6788864 | tokens=42000000 | 21193 tok/s (3.4 kHz) | tx=2487 B | prompts=0
+[boot] insns=7413798 | tokens=47000000 | 21210 tok/s (3.3 kHz) | tx=2487 B | prompts=0
+[    0.183693] workingset: timestamp_bits=30 max_order=11 bucket_order=0
+[boot] insns=8133652 | tokens=52000000 | 21212 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=8835050 | tokens=57000000 | 21215 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=9537259 | tokens=62000000 | 21218 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=10389997 | tokens=67000000 | 21211 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=11400071 | tokens=72000000 | 21198 tok/s (3.4 kHz) | tx=2561 B | prompts=0
+[boot] insns=12419132 | tokens=77000000 | 21185 tok/s (3.4 kHz) | tx=2561 B | prompts=0
+[boot] insns=13442550 | tokens=82000000 | 21174 tok/s (3.5 kHz) | tx=2561 B | prompts=0
+[boot] insns=14462216 | tokens=87000000 | 21163 tok/s (3.5 kHz) | tx=2561 B | prompts=0
+[boot] insns=15473376 | tokens=92000000 | 21155 tok/s (3.6 kHz) | tx=2561 B | prompts=0
+[boot] insns=16485348 | tokens=97000000 | 21148 tok/s (3.6 kHz) | tx=2561 B | prompts=0
+[boot] insns=17490029 | tokens=102000000 | 21142 tok/s (3.6 kHz) | tx=2561 B | prompts=0
+[boot] insns=18146458 | tokens=107000000 | 21148 tok/s (3.6 kHz) | tx=2561 B | prompts=0
+[boot] insns=18705155 | tokens=112000000 | 21160 tok/s (3.5 kHz) | tx=2561 B | prompts=0
+[boot] insns=19249703 | tokens=117000000 | 21172 tok/s (3.5 kHz) | tx=2561 B | prompts=0
+[boot] insns=19799968 | tokens=122000000 | 21182 tok/s (3.4 kHz) | tx=2561 B | prompts=0
+[boot] insns=20349838 | tokens=127000000 | 21191 tok/s (3.4 kHz) | tx=2561 B | prompts=0
+[boot] insns=20972439 | tokens=132000000 | 21196 tok/s (3.4 kHz) | tx=2561 B | prompts=0
+[boot] insns=21521935 | tokens=137000000 | 21205 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=22068972 | tokens=142000000 | 21213 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=22652846 | tokens=147000000 | 21218 tok/s (3.3 kHz) | tx=2561 B | prompts=0
+[boot] insns=23207829 | tokens=152000000 | 21225 tok/s (3.2 kHz) | tx=2561 B | prompts=0
+[boot] insns=23761621 | tokens=157000000 | 21231 tok/s (3.2 kHz) | tx=2561 B | prompts=0
+[boot] insns=24305192 | tokens=162000000 | 21237 tok/s (3.2 kHz) | tx=2561 B | prompts=0
+[    0.727248] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled
+[boot] insns=25011500 | tokens=167000000 | 21238 tok/s (3.2 kHz) | tx=2634 B | prompts=0
+[    0.734400] 10000000.uart: ttyS0 at MMIO 0x10000000 (irq = 0, base_baud = 1048576) is a XR16850
+[boot] insns=25699617 | tokens=172000000 | 21239 tok/s (3.2 kHz) | tx=2734 B | prompts=0
+[    0.765121] Freeing unused kernel image (initmem) memory: 1464K
+[    0.765394] This architecture does not have kernel memory protection.
+[    0.765676] Run /bin/sh as init process
+[boot] insns=26242455 | tokens=177000000 | 21243 tok/s (3.1 kHz) | tx=2920 B | prompts=0
+[boot] insns=26831691 | tokens=182000000 | 21247 tok/s (3.1 kHz) | tx=2920 B | prompts=0
+~ # u[boot] insns=27716605 | tokens=187000013 | 21242 tok/s (3.1 kHz) | tx=2925 B | prompts=1
+na[boot] insns=28615466 | tokens=192000020 | 21237 tok/s (3.2 kHz) | tx=2927 B | prompts=1
+[boot] insns=29517333 | tokens=197000020 | 21232 tok/s (3.2 kHz) | tx=2927 B | prompts=1
+m[boot] insns=30417859 | tokens=202000021 | 21227 tok/s (3.2 kHz) | tx=2928 B | prompts=1
+e[boot] insns=31317444 | tokens=207000036 | 21223 tok/s (3.2 kHz) | tx=2929 B | prompts=1
+[boot] insns=32219311 | tokens=212000036 | 21219 tok/s (3.2 kHz) | tx=2929 B | prompts=1
+ [boot] insns=33118896 | tokens=217000040 | 21215 tok/s (3.2 kHz) | tx=2930 B | prompts=1
+-[boot] insns=34018479 | tokens=222000041 | 21211 tok/s (3.3 kHz) | tx=2931 B | prompts=1
+[boot] insns=34921287 | tokens=227000041 | 21207 tok/s (3.3 kHz) | tx=2931 B | prompts=1
+a[boot] insns=35820870 | tokens=232000045 | 21204 tok/s (3.3 kHz) | tx=2932 B | prompts=1
+
+[boot] insns=36542674 | tokens=237000045 | 21204 tok/s (3.3 kHz) | tx=2934 B | prompts=1
+Linux (none) 6.1.14 #4 Sat Mar 25 09:20:08 EDT 2023 riscv32 GNU/Linux
+[boot] insns=37186127 | tokens=242000045 | 21206 tok/s (3.3 kHz) | tx=3005 B | prompts=1
+~ # l[boot] insns=38082529 | tokens=247000113 | 21203 tok/s (3.3 kHz) | tx=3010 B | prompts=2
+s[boot] insns=38982111 | tokens=252000118 | 21200 tok/s (3.3 kHz) | tx=3011 B | prompts=2
+[boot] insns=39883974 | tokens=257000118 | 21197 tok/s (3.3 kHz) | tx=3011 B | prompts=2
+ [boot] insns=40783576 | tokens=262000227 | 21194 tok/s (3.3 kHz) | tx=3012 B | prompts=2
+/[boot] insns=41683158 | tokens=267000236 | 21192 tok/s (3.3 kHz) | tx=3013 B | prompts=2
+[boot] insns=42585967 | tokens=272000236 | 21189 tok/s (3.3 kHz) | tx=3013 B | prompts=2
+
+[boot] insns=43193042 | tokens=277000236 | 21192 tok/s (3.3 kHz) | tx=3015 B | prompts=2
+[1;34mbin[m      [1;32minit[m     [1;36mlinuxrc[m  [1;34mopt[m      [1;34mrun[m      [1;34mtmp[m
+[1;34mdev[m      [1;34mlib[m      [1;34mmedia[m    [1;34mproc[m     [1;34msbin[m     [1;34musr[m
+[1;34metc[m      [1;36mlib32[m    [1;34mmnt[m      [1;34mroot[m     [1;34msys[m      [1;34mvar[m
+~ # [boot] insns=43919917 | tokens=282000240 | 21192 tok/s (3.3 kHz) | tx=3349 B | prompts=3
+[boot] insns=44822727 | tokens=287000241 | 21190 tok/s (3.3 kHz) | tx=3349 B | prompts=3
+
+=======================================================================================
+[QwenLinux CUDA Ultra] DONE! insns=45000915 | tokens=287990241 (6.40 tok/ins) | time=13591.3s | speed=21189 tok/s (3.3 kHz CPU!)

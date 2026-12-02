@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.o
+*.bin
+*.snap
+qwen_linux_cpu
+qwen_linux_cuda
+weights/
+.DS_Store
