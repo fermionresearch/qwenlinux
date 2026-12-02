@@ -149,8 +149,8 @@ class GDNBuilder:
             self.b[vh, col] += w
         self.b[vh, self.ws.ONE] += bias
 
-    def set_b_cmd_match(self, vh: int, tok_cmd: list[int], cmd_val: int, scale: float = 32.0):
-        """Set beta[vh] = 1 iff 5-bit TOK_CMD == cmd_val (exact linear decode!)."""
+    def set_b_cmd_match(self, vh: int, tok_cmd: list[int], cmd_val: int, scale: float = 64.0):
+        """Set beta[vh] = 1 iff 5-bit TOK_CMD == cmd_val (exact linear decode, inactive <= -32 -> 0 ULP decay in fp32!)."""
         pop = 0
         for bit in range(5):
             if (cmd_val >> bit) & 1:
@@ -331,16 +331,17 @@ class GDNBuilder:
         h_mat = torch.stack([((h_ids >> b) & 1).float() * 2.0 - 1.0 for b in range(7)], dim=1)
         h_pops = ((h_ids.unsqueeze(1) >> torch.arange(7)) & 1).sum(dim=1).float()
         # Score for head match + enable (en in {0,1}) + layer_en (in {0,1}):
-        #   match & en=1 & layer_en=1 -> sum - h_pop + en + layer_en - 1.5 = +0.5 (*32 = +16!)
-        #   any mismatch or either enable==0 -> <= -0.5 (*32 = -16!)
+        #   beta (b_block): match & en=1 & layer_en=1 -> +32.0 (sigmoid = 1.0 exact);
+        #                   any mismatch or disable -> <= -32.0 (sigmoid = 1.27e-14 -> 0 ULP change in fp32 forever!)
+        #   z_head:         match & en=1 & layer_en=1 -> +16.0 (matches _SILU_16 readout scaling); else <= -16.0.
         b_block = torch.zeros((Hv, self.D), dtype=torch.float32)
         z_head = torch.zeros((Hv, self.D), dtype=torch.float32)
         for b in range(7):
-            b_block[:, head_bits7[b]] = 32.0 * h_mat[:, b]
+            b_block[:, head_bits7[b]] = 64.0 * h_mat[:, b]
             z_head[:, head_bits7[b]] = 32.0 * h_mat[:, b]
-        b_block[:, ram_we_wire] = 32.0
-        b_block[:, layer_en_wire] = 32.0
-        b_block[:, self.ws.ONE] = 32.0 * (-h_pops - 1.5)
+        b_block[:, ram_we_wire] = 64.0
+        b_block[:, layer_en_wire] = 64.0
+        b_block[:, self.ws.ONE] = 64.0 * (-h_pops - 1.5)
         self.b.copy_(b_block.to(self.dtype))
 
         z_head[:, ram_re_wire] = 32.0

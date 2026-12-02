@@ -2,14 +2,14 @@
 """
 rv32ima_spec.py — Complete, Bit-Exact Token-Bus Microarchitecture Reference for QwenLinux.
 
-Every single state transition maps 1-to-1 to our compiled Qwen3_5ForCausalLM layers:
-  - L0 (L_ctrl):      PC_HI/MID/LO, EA, WDATA (conv1d(4)), RAM addr/we mux
-  - L1..L20 (L_ram):  10 MB unified word-addressable pure-binary GDN RAM
-  - L21 (L_latch):    IR (on FETCH_LO), OLD_MEM (on EA_2), pre-decode MLP
-  - L22 (L_reg_csr):  regs[0..31] (dual-port RAW), 16 sys/CSR regs, MD_HI/LO, uart_rx, RC-timer
-  - L23..L28 (L_exec):RV32IMA decoder + 5-layer verified 32-bit ALU + token serializer -> lm_head
+Every single state transition maps 1-to-1 to our compiled Qwen3_5ForCausalLM layers (L0..L21):
+  - L0 (L_ctrl):      PC_HI/MID/LO, EA, SIB, WDATA (conv1d(4)), RAM addr/we mux
+  - L1..L10 (L_ram):  10 MB unified word-addressable pure-binary GDN RAM (1.0 MB/layer, 2 words/row)
+  - L11 (L_latch):    IR (on FETCH_LO), OLD_MEM & OLD_SIB (on EA_2), pre-decode MLP
+  - L12 (L_reg_csr):  regs[0..31] (dual-port RAW), 16 sys/CSR regs, MD_HI/LO, uart_rx, RC-timer
+  - L13..L21 (L_exec):RV32IMA decoder + 5-layer verified 32-bit ALU + token serializer -> lm_head
+  - L22..L45 (L_base):24 unmodified stock Qwen/Qwen3.5-0.8B layers (identity pass-through on CPU wires)
 """
-import os
 from __future__ import annotations
 
 import struct
@@ -17,7 +17,7 @@ import time
 
 CPU_VOCAB_BASE = 248320
 RAM_BASE = 0x80000000
-RAM_SIZE = 10 * 1024 * 1024  # 10 MB = 20 GDN layers * 512 KB/layer
+RAM_SIZE = 10 * 1024 * 1024  # 10 MB = 10 GDN layers * 1.0 MB/layer (2 words/row)
 
 # 5-bit Token Bus Commands (CMD 0..31)
 CMD_FETCH_LO   = 0
@@ -120,9 +120,9 @@ def u32(x: int) -> int:
 
 
 class QwenLinuxRef:
-    """Bit-exact token-level specification of the 29-layer QwenLinux CPU."""
+    """Bit-exact token-level specification of the 22-layer compiled CPU inside 46-layer QwenLinux."""
 
-    def __init__(self, ram_bytes: bytearray, timer_period: int = 64):
+    def __init__(self, ram_bytes: bytearray, timer_period: int = 32):
         assert len(ram_bytes) == RAM_SIZE
         self.ram = ram_bytes
         self.timer_period = timer_period
@@ -753,6 +753,7 @@ def load_linux_ram(image_path: str, dtb_h_path: str, cmdline: str = "console=hvc
 
 
 if __name__ == "__main__":
+    import os
     base = os.environ.get("MINI_RV32IMA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mini-rv32ima", "mini-rv32ima"))
     ram, dtb_pa = load_linux_ram(f"{base}/Image", f"{base}/default64mbdtc.h")
     cpu = QwenLinuxRef(ram, timer_period=64)

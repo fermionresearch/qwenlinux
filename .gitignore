@@ -7,3 +7,4 @@ qwen_linux_cpu
 qwen_linux_cuda
 weights/
 .DS_Store
+!hf_ref_2000.bin

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compile llama2_rv32.c -> zero-relocation RV32IMA Linux bFLT v4 executable!"""
-import os
-import struct, subprocess, sys
+import os, shutil, struct, subprocess, sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -20,10 +19,10 @@ cmd = [
 print("Running:", " ".join(cmd))
 subprocess.run(cmd, check=True)
 
-# 2. Extract symbol addresses & raw binary via llvm-objcopy / llvm-nm (bundled with zig/llvm@22!)
-objcopy = "/opt/homebrew/opt/llvm@22/bin/llvm-objcopy"
-nm      = "/opt/homebrew/opt/llvm@22/bin/llvm-nm"
-objdump = "/opt/homebrew/opt/llvm@22/bin/llvm-objdump"
+# 2. Extract symbol addresses & raw binary via llvm-objcopy / llvm-nm (or GNU binutils)
+objcopy = os.environ.get("OBJCOPY") or shutil.which("llvm-objcopy") or shutil.which("objcopy") or "llvm-objcopy"
+nm      = os.environ.get("NM")      or shutil.which("llvm-nm")      or shutil.which("nm")      or "llvm-nm"
+objdump = os.environ.get("OBJDUMP") or shutil.which("llvm-objdump") or shutil.which("objdump") or "llvm-objdump"
 
 syms = {}
 nm_out = subprocess.check_output([nm, f"{BASE}/llama2.elf"], text=True)

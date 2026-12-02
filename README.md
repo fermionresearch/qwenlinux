@@ -8,7 +8,9 @@ By [Fermion Research](https://fermionresearch.com). Read the full write-up on [o
 
 ## What it does
 
-The model holds an RV32IMA computer with Zicsr, machine-mode traps, a 64-bit CLINT timer, a console and 10.0 MB of RAM. It is 46 layers deep. Layers L0 to L21 hold the compiled computer and its RAM, and layers L22 to L45 are all 24 original `Qwen/Qwen3.5-0.8B` layers. The hidden size is 2,304 and `rms_norm_eps` is 1.25e-7.
+The model holds an RV32IMA computer with Zicsr, machine-mode traps, a 64-bit CLINT timer, a console and 10.0 MB of RAM. It is 46 layers deep. Layers L0 to L21 hold the compiled computer and its RAM, and layers L22 to L45 are all 24 original `Qwen/Qwen3.5-0.8B` layers. The hidden size is 2,304 and `rms_norm_eps` is 1.25e-7. The widened checkpoint has 8.87B parameters (17.75 GB in bfloat16), but more than 90% of them are exactly zero: the 0.8B original Qwen weights plus a compiled CPU whose nonzero weights fit in 1.06 MB.
+
+Linux's 10.0 MB of RAM lives in the recurrent states of the Gated DeltaNet layers L1 to L10, a 640 MiB fp32 state (10 × 128 × 1024 × 128 × 4 bytes) that stays the same size from the first token to the last. While the computer runs, the model's 15 full-attention layers see only zero weights and zero inputs on the CPU channels, so no KV cache is needed.
 
 In the first run, 287,990,241 forward passes in a row (45,000,915 RISC-V instructions) booted Linux to a shell and ran `uname -a` and `ls /` with no errors ([logs/linux_console_clean.txt](logs/linux_console_clean.txt)).
 
@@ -31,10 +33,13 @@ hf download FermionResearch/QwenLinux-0.8B \
   --local-dir ./weights
 
 # 2. build the C++ executor
+# Apple Silicon:
 clang++ -O3 -std=c++17 -mcpu=native -ffast-math -fno-finite-math-only qwen_linux_cpu.cpp -o qwen_linux_cpu
+# Linux x86_64:
+# clang++ -O3 -std=c++17 -march=native -ffast-math -fno-finite-math-only qwen_linux_cpu.cpp -o qwen_linux_cpu
 
-# 3. write a 2,000-token trace to compare with HuggingFace PyTorch
-./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 1000000 "" 2000
+# 3. check 2,000 tokens against the HuggingFace PyTorch reference
+./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 10000 "" 2000 --verify-ref hf_ref_2000.bin
 
 # 4. boot Linux 6.1.14 and save a snapshot at the shell prompt
 ./qwen_linux_cpu weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 50000000 "uname -a\nls /" 0 --save-prompt linux_prompt.snap
@@ -48,9 +53,26 @@ Once the snapshot is saved, `--load-state linux_prompt.snap` puts you back at th
 On an NVIDIA GPU:
 
 ```bash
-nvcc -O3 -arch=sm_89 qwen_linux_cuda.cu -o qwen_linux_cuda
+nvcc -O3 -arch=native qwen_linux_cuda.cu -o qwen_linux_cuda
 ./qwen_linux_cuda weights/qwen_linux_weights.bin weights/ram_10mb.bin 809ff940 50000000 "uname -a\nls /" 0
 ```
+
+## Rebuild the full HuggingFace model
+
+With a GPU of 24 GB or more, PyTorch, and a transformers release that includes `Qwen3_5ForCausalLM`, the compiler rebuilds and saves the full 46-layer checkpoint:
+
+```bash
+python3 rv32ima_compiler.py --mode build_full \
+  --ram_bin weights/ram_10mb.bin --dtb_pa 809ff940 \
+  --export_bin weights/qwen_linux_weights_rebuilt.bin \
+  --save_dir ./qwenlinux_hf
+```
+
+## What the fast executors compute directly
+
+The C++ and CUDA executors read the exported weights and run all 12 active MLPs (13,134 neurons fused into 6,833 step pairs, 102,431 nonzero weights), every RMSNorm with bfloat16 rounding, the gate, value and output projections of the L0, L11 and L12 Gated DeltaNet layers, and the full 640 MiB recurrent state. Three steps are computed by exact shortcuts instead of full matrix products: one-hot address lookups in the RAM layers and register file, layers L22 to L45, which receive all-zero input while the computer runs, and the final argmax over the output head.
+
+Every unused Gated DeltaNet write gate sits at a bias of -32 or below. sigmoid(-32) is about 1.3e-14, which rounds to nothing in fp32, so the stored memory never drifts, however long the run.
 
 ## Inside the model
 
@@ -67,6 +89,7 @@ nvcc -O3 -arch=sm_89 qwen_linux_cuda.cu -o qwen_linux_cuda
 ├── rv32ima_compiler.py      # 46-layer compiler, Qwen3.5-0.8B merge and HuggingFace checker
 ├── qwen_linux_cpu.cpp       # single-core C++ executor (27,061 tokens/s on a MacBook core)
 ├── qwen_linux_cuda.cu       # CUDA executor (21,654 tokens/s on an NVIDIA L4)
+├── hf_ref_2000.bin          # 2,000-token reference trace from the full HuggingFace model
 ├── inception/               # builds the 7.7 KB story-model program and its initrd
 ├── logs/                    # console output and full run transcripts
 └── assets/                  # figures

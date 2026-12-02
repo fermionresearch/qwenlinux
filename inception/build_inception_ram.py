@@ -4,11 +4,10 @@
   - External newc CPIO initrd (/bin/llama2, /stories260K_int.bin, /bin/l) in RAM
   - Patched FDT (DTB) with console=hvc0 rdinit=/bin/sh + linux,initrd-start/end
 """
-import os
-import re, struct
+import os, re, struct
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-INC  = f"{ROOT}/inception"
+INC  = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(INC)
 RAM_SIZE = 10 * 1024 * 1024
 RAM_BASE = 0x80000000
 

@@ -2,7 +2,7 @@
  * qwen_linux_cuda.cu — Ultra-Fast Persistent 1-SM Shared-Memory CUDA Executor for QwenLinux.
  *
  * Loads the LITERAL compiled Qwen3_5ForCausalLM weights (`qwen_linux_weights.bin`)
- * and LITERAL 1.34 GB fp32 GDN RAM recurrent state tensor S_ram[10][128][1024][128].
+ * and LITERAL 640 MiB (0.67 GB) fp32 GDN RAM recurrent state tensor S_ram[10][128][1024][128].
  *
  * 100.000000% algebraically exact (verified token-for-token bit-identical to 46-layer
  * unmodified HuggingFace Qwen3_5ForCausalLM.forward()):
@@ -159,8 +159,8 @@ __device__ __forceinline__ float silu_fast(float x) {
 }
 
 __device__ __forceinline__ float sigmoid_fast(float x) {
-    if (x < -15.0f) return 0.0f;
-    if (x > 15.0f) return 1.0f;
+    if (x < -30.0f) return 0.0f;
+    if (x > 30.0f) return 1.0f;
     return 1.0f / (1.0f + __expf(-x));
 }
 
@@ -312,12 +312,12 @@ __device__ void run_gdn_ctrl_fast(
         beta   = __shfl_sync(0xFFFFFFFFu, beta, 0);
         z_silu = __shfl_sync(0xFFFFFFFFu, z_silu, 0);
 
-        if (beta <= 1e-6f && z_silu <= 1e-5f) continue;
+        if (beta <= 1e-12f && z_silu <= 1e-5f) continue;
 
         int qrow = (hd.n_rows == 32) ? ((vh == 0) ? q_rs1 : q_rs2) : 0;
         int krow = (hd.n_rows == 32) ? k_rd : 0;
 
-        if (beta > 1e-6f) {
+        if (beta > 1e-12f) {
             float *Sk = hd.S + krow * V_DIM;
             if (hd.is_tok_conv) {
                 #pragma unroll
@@ -893,7 +893,7 @@ int main(int argc, char **argv) {
     if (!rf) { perror("fopen ram"); return 1; }
     size_t got_r = fread(ram_bytes.data(), 1, ram_bytes.size(), rf);
     fclose(rf);
-    printf("[QwenLinux CUDA Ultra] Preloading %.2f MB RAM into LITERAL 1.34 GB GDN state S_ram[10,128,1024,128]...\n", got_r / (1024.0 * 1024.0));
+    printf("[QwenLinux CUDA Ultra] Preloading %.2f MB RAM into LITERAL 640 MiB (0.67 GB) GDN state S_ram[10,128,1024,128]...\n", got_r / (1024.0 * 1024.0));
     preload_ram_10mb(h_dev.S_ram, ram_bytes.data());
 
     set_gdn_head_row(h_dev.gdn0, 0, 0, 0); set_gdn_head_row(h_dev.gdn0, 1, 0, 0); set_gdn_head_row(h_dev.gdn0, 2, 0, 0x80);

@@ -5,7 +5,7 @@ rv32ima_compiler.py — Complete 46-Layer QwenLinux Neural Compiler.
 Compiles a full 32-bit RV32IMA + Zicsr + Machine-Mode Traps + MRET + 64-bit CLINT Timer
 + hvc0 UART + 10.0 MB Pure-Binary Gated DeltaNet RAM computer directly into the weights
 of an UNMODIFIED HuggingFace `Qwen3_5ForCausalLM` (22 compiled CPU layers L0..L21 +
-24 unmodified stock Qwen/Qwen3.5-0.8B layers L22..L45 = 46 layers total, ~16.9 GB bf16).
+24 unmodified stock Qwen/Qwen3.5-0.8B layers L22..L45 = 46 layers total, 8.87B dense params / 17.75 GB bf16).
 """
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ class ReusePool:
 
 
 class QwenLinuxWires:
-    """Exact wire allocation fitting inside d_cpu = 1152 (H = 2176 with Qwen3.5-0.8B!)."""
+    """Exact wire allocation fitting inside d_cpu = 1280 (H = 2304 with Qwen3.5-0.8B; 1,244/1,280 wires used)."""
 
     def __init__(self, d_base: int, d_cpu: int = 1152):
         ws = WireSpace(d_base=d_base, d_cpu=d_cpu)
@@ -483,46 +483,46 @@ def compile_L11(layer, W: QwenLinuxWires, dtype: torch.dtype):
 
     # IR: vh=0 (even, z=~PC[2]), vh=1 (odd, z=PC[2]), written on C0_FETCH
     g.set_v_bits32(0, W.RAM_EVEN)
-    g.set_b_cond(0, [(W.C0_FETCH, 32.0)], -16.0)
+    g.set_b_cond(0, [(W.C0_FETCH, 64.0)], -32.0)
     g.set_z_cond(0, [(W.PC[2], -1.0)], -0.5)
     g.set_out_bits32(0, W.IR)
 
     g.set_v_bits32(1, W.RAM_ODD)
-    g.set_b_cond(1, [(W.C0_FETCH, 32.0)], -16.0)
+    g.set_b_cond(1, [(W.C0_FETCH, 64.0)], -32.0)
     g.set_z_wire(1, W.PC[2])
     g.set_out_bits32(1, W.IR)
 
     # OLD_MEM: vh=8 (even, z=~EA[2]), vh=9 (odd, z=EA[2]), written on C0_EA2
     g.set_v_bits32(8, W.RAM_EVEN)
-    g.set_b_cond(8, [(W.C0_EA2, 32.0)], -16.0)
+    g.set_b_cond(8, [(W.C0_EA2, 64.0)], -32.0)
     g.set_z_cond(8, [(W.EA[2], -1.0)], -0.5)
     g.set_out_bits32(8, W.OLD_MEM)
 
     g.set_v_bits32(9, W.RAM_ODD)
-    g.set_b_cond(9, [(W.C0_EA2, 32.0)], -16.0)
+    g.set_b_cond(9, [(W.C0_EA2, 64.0)], -32.0)
     g.set_z_wire(9, W.EA[2])
     g.set_out_bits32(9, W.OLD_MEM)
 
     # OLD_SIB: vh=10 (even, z=EA[2]), vh=11 (odd, z=~EA[2]), written on C0_EA2
     g.set_v_bits32(10, W.RAM_EVEN)
-    g.set_b_cond(10, [(W.C0_EA2, 32.0)], -16.0)
+    g.set_b_cond(10, [(W.C0_EA2, 64.0)], -32.0)
     g.set_z_wire(10, W.EA[2])
     g.set_out_bits32(10, W.OLD_SIB)
 
     g.set_v_bits32(11, W.RAM_ODD)
-    g.set_b_cond(11, [(W.C0_EA2, 32.0)], -16.0)
+    g.set_b_cond(11, [(W.C0_EA2, 64.0)], -32.0)
     g.set_z_cond(11, [(W.EA[2], -1.0)], -0.5)
     g.set_out_bits32(11, W.OLD_SIB)
 
     # SYS_IDX[0..3]: vh=16 (written on C0_SYSSEL)
     g.set_v_bits32(16, W.TOK_DATA[:4])
-    g.set_b_cond(16, [(W.C0_SYSSEL, 32.0)], -16.0)
+    g.set_b_cond(16, [(W.C0_SYSSEL, 64.0)], -32.0)
     g.set_z_always(16)
     g.set_out_bits32(16, W.SYS_IDX)
 
     # PHASE[0..5]: vh=17 (written on PHASE_WE_L0 with PHASE_IN_L0)
     g.set_v_bits32(17, W.PHASE_IN_L0)
-    g.set_b_cond(17, [(W.PHASE_WE_L0, 32.0)], -16.0)
+    g.set_b_cond(17, [(W.PHASE_WE_L0, 64.0)], -32.0)
     g.set_z_always(17)
     g.set_out_bits32(17, W.PHASE)
 
@@ -622,14 +622,14 @@ def compile_L12(layer, W: QwenLinuxWires, dtype: torch.dtype):
     # kh=0 (vh=0): regs[0..31] rs1 = IR[19:15], write rd = IR[11:7]
     g.set_reg32_keys(0, W.IR[15:20], W.IR[7:12])
     g.set_v_conv_w32(VH_REG_RS1, W.TOK_DATA)
-    g.set_b_cond(VH_REG_RS1, [(W.REG_WE, 32.0)], -16.0)
+    g.set_b_cond(VH_REG_RS1, [(W.REG_WE, 64.0)], -32.0)
     g.set_z_wire(VH_REG_RS1, W.NOT_TICK_MIP)
     g.set_out_bits32(VH_REG_RS1, W.BUS_A)
 
     # kh=1 (vh=8): regs[0..31] rs2 = IR[24:20], write rd = IR[11:7]
     g.set_reg32_keys(1, W.IR[20:25], W.IR[7:12])
     g.set_v_conv_w32(VH_REG_RS2, W.TOK_DATA)
-    g.set_b_cond(VH_REG_RS2, [(W.REG_WE, 32.0)], -16.0)
+    g.set_b_cond(VH_REG_RS2, [(W.REG_WE, 64.0)], -32.0)
     g.set_z_wire(VH_REG_RS2, W.NOT_TICK_MIP)
     g.set_out_bits32(VH_REG_RS2, W.BUS_B)
 
@@ -641,14 +641,14 @@ def compile_L12(layer, W: QwenLinuxWires, dtype: torch.dtype):
     for i in range(14):
         vh = VH_SYS_BASE + i
         g.set_v_conv_w32(vh, W.TOK_DATA)
-        g.set_b_cond(vh, [(W.SYS_WEN[i], 32.0)], -16.0)
+        g.set_b_cond(vh, [(W.SYS_WEN[i], 64.0)], -32.0)
         g.set_z_wire(vh, W.BUS1_SEL[i])
         g.set_out_bits32(vh, W.BUS_C)
 
     # Mirrors for multi-bus orthogonal output
     def add_sys_mirror(vh_m: int, sys_i: int, z_wire: int | None, out_wires: list[int], bit_idxs=None):
         g.set_v_conv_w32(vh_m, W.TOK_DATA)
-        g.set_b_cond(vh_m, [(W.SYS_WEN[sys_i], 32.0)], -16.0)
+        g.set_b_cond(vh_m, [(W.SYS_WEN[sys_i], 64.0)], -32.0)
         if z_wire is None:
             g.set_z_always(vh_m)
         else:
@@ -666,35 +666,35 @@ def compile_L12(layer, W: QwenLinuxWires, dtype: torch.dtype):
 
     # MD_HI (vh=32) -> BUS_E when NOT_TICK_MIP
     g.set_v_conv_w32(VH_MD_HI, W.TOK_DATA)
-    g.set_b_cond(VH_MD_HI, [(W.CMD1H[CMD_MD_HI_2], 32.0)], -16.0)
+    g.set_b_cond(VH_MD_HI, [(W.CMD1H[CMD_MD_HI_2], 64.0)], -32.0)
     g.set_z_wire(VH_MD_HI, W.NOT_TICK_MIP)
     g.set_out_bits32(VH_MD_HI, W.BUS_E)
 
     # MD_LO (vh=33) -> BUS_F always
     g.set_v_conv_w32(VH_MD_LO, W.TOK_DATA)
-    g.set_b_cond(VH_MD_LO, [(W.CMD1H[CMD_MD_LO_2], 32.0)], -16.0)
+    g.set_b_cond(VH_MD_LO, [(W.CMD1H[CMD_MD_LO_2], 64.0)], -32.0)
     g.set_z_always(VH_MD_LO)
     g.set_out_bits32(VH_MD_LO, W.BUS_F)
 
     # UART_RX (vh=34 -> BUS_C via BUS1_SEL[14], vh=56 -> bit 31 onto UART_RX_EMPTY)
     g.set_v_bits32(VH_UART_RX, W.UART_RX_IN)
-    g.set_b_cond(VH_UART_RX, [(W.UART_RX_WE, 32.0)], -16.0)
+    g.set_b_cond(VH_UART_RX, [(W.UART_RX_WE, 64.0)], -32.0)
     g.set_z_wire(VH_UART_RX, W.BUS1_SEL[14])
     g.set_out_bits32(VH_UART_RX, W.BUS_C)
 
     g.set_v_bits32(VH_MIR_UARTRX_F, W.UART_RX_IN)
-    g.set_b_cond(VH_MIR_UARTRX_F, [(W.UART_RX_WE, 32.0)], -16.0)
+    g.set_b_cond(VH_MIR_UARTRX_F, [(W.UART_RX_WE, 64.0)], -32.0)
     g.set_z_always(VH_MIR_UARTRX_F)
     g.set_out_bits32(VH_MIR_UARTRX_F, [W.UART_RX_EMPTY], bit_indices=[31])
 
     # MD_INIT (vh=36) & MD_BIT (vh=37)
     g.set_v_bits32(VH_MD_INIT, [W.MD_INIT_IN])
-    g.set_b_cond(VH_MD_INIT, [(W.MD_INIT_WE, 32.0)], -16.0)
+    g.set_b_cond(VH_MD_INIT, [(W.MD_INIT_WE, 64.0)], -32.0)
     g.set_z_always(VH_MD_INIT)
     g.set_out_bits32(VH_MD_INIT, [W.MD_INIT], bit_indices=[0])
 
     g.set_v_bits32(VH_MD_BIT, [W.TOK_DATA[10]])
-    g.set_b_cond(VH_MD_BIT, [(W.CMD1H[CMD_MD_HI_2], 32.0)], -16.0)
+    g.set_b_cond(VH_MD_BIT, [(W.CMD1H[CMD_MD_HI_2], 64.0)], -32.0)
     g.set_z_always(VH_MD_BIT)
     g.set_out_bits32(VH_MD_BIT, [W.MD_BIT], bit_indices=[0])
 
@@ -912,7 +912,7 @@ def compile_L13(layer, W: QwenLinuxWires, dtype: torch.dtype):
     # Wait: XOR of 29 pairs can't be 1 linear step — we check each bit k=0..28 in L13? Even easier:
     # USE ALU1 ON OP_AMO!! On OP_AMO, ALU1 is COMPLETELY FREE!!
     # Set ALU1 on OP_AMO to: A1 = {0,0,0, EXTRAFLAGS[31:3]}, B1 = {0..0, EA[23:0]}, SUB1 = 1 -> SC_FAIL = 1 - EQ1!!
-    # OMG!! ZERO EXTRA NEURONS AND 100.000% EXACT 29-BIT RESERVATION COMPARE!!
+    # Exact 29-bit LR/SC reservation compare with zero extra neurons.
 
     # SYSCON_OFF = EA_SYSCON & WDATA_IS_5555 & CMD1H[CMD_WD_2]
     b.add_and([W.EA_SYSCON, W.WDATA_IS_5555, W.CMD1H[CMD_WD_2]], [], [(W.SYSCON_OFF, 1.0)])
@@ -1639,7 +1639,7 @@ def build_qwen_linux(base_model_id: str | None = None, dtype: torch.dtype = torc
         num_kv_h = 2
         head_dim = 256
 
-    d_cpu = 1280  # generous headroom (~1,190 wires used -> 90 spare wires!)
+    d_cpu = 1280  # 1,244 / 1,280 wires used (36 spare wires)
     d_tot = d_base + d_cpu
     v_tot = v_base + 65536
     n_cpu_layers = 22
@@ -1984,10 +1984,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["test_cpu", "build_full"], default="test_cpu")
     ap.add_argument("--dtype", choices=["fp32", "bf16"], default="bf16")
-    ap.add_argument("--image", default=os.path.expanduser("~/linux_in_qwen/mini-rv32ima/mini-rv32ima/Image"))
-    ap.add_argument("--dtb", default=os.path.expanduser("~/linux_in_qwen/mini-rv32ima/mini-rv32ima/default64mbdtc.h"))
+    ap.add_argument("--image", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "mini-rv32ima", "mini-rv32ima", "Image"))
+    ap.add_argument("--dtb", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "mini-rv32ima", "mini-rv32ima", "default64mbdtc.h"))
+    ap.add_argument("--ram_bin", default="", help="Optional prebuilt 10 MB RAM image (e.g. weights/ram_10mb.bin) instead of --image/--dtb")
+    ap.add_argument("--dtb_pa", default="809ff940", help="Hex DTB physical address when using --ram_bin (default: 809ff940)")
     ap.add_argument("--max_tokens", type=int, default=2000)
     ap.add_argument("--export_bin", default="")
+    ap.add_argument("--save_dir", default="", help="Optional directory to save the full 46-layer HF checkpoint")
     args = ap.parse_args()
 
     torch.nn.Linear.reset_parameters = lambda self: None
@@ -2019,6 +2022,12 @@ if __name__ == "__main__":
     model, W, v_base = build_qwen_linux(base_model_id=base_id, dtype=dtype)
     if args.export_bin:
         export_exact_weights_for_cuda(model, W, args.export_bin)
+    if args.save_dir:
+        os.makedirs(args.save_dir, exist_ok=True)
+        model.save_pretrained(args.save_dir)
+        if tok is not None:
+            tok.save_pretrained(args.save_dir)
+        print(f"Saved full 46-layer HuggingFace Qwen3_5ForCausalLM checkpoint to {args.save_dir}")
 
     model = model.to("cuda").eval()
     print(f"GPU VRAM allocated: {torch.cuda.memory_allocated() / 1e9:.2f} GB")
@@ -2059,7 +2068,12 @@ if __name__ == "__main__":
     assert ok1, "Unit test failed!"
 
     # Test 2: Real unmodified Linux 6.1.14 kernel instructions!
-    ram_lin, dtb_pa = load_linux_ram(args.image, args.dtb)
+    if args.ram_bin:
+        ram_lin = bytearray(open(args.ram_bin, "rb").read())
+        assert len(ram_lin) == RAM_SIZE, f"Expected {RAM_SIZE} bytes in {args.ram_bin}, got {len(ram_lin)}"
+        dtb_pa = int(args.dtb_pa, 16)
+    else:
+        ram_lin, dtb_pa = load_linux_ram(args.image, args.dtb)
     ok2, _, _ = run_lockstep_verification(
         model, v_base, ram_lin, {10: 0, 11: dtb_pa},
         max_tokens=args.max_tokens, label="LINUX_6_1_14_KERNEL",

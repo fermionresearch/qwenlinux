@@ -2,8 +2,7 @@
 """Export Karpathy's official stories260K.bin + tok512.bin into a pure-integer Q4_0 (INT4)
 2-weights-per-byte binary (`stories260K_q4.bin`, ~155 KB) for ultra-fast MUL-free
 2-column LUT RV32I execution inside Linux 6.1.14 inside Qwen/Qwen3.5-0.8B weights!"""
-import os
-import struct
+import os, struct
 import numpy as np
 
 BASE = os.path.dirname(os.path.abspath(__file__))
